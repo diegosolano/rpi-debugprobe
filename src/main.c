@@ -134,11 +134,16 @@ int main(void) {
     DAP_Setup();
 
     probe_info("Welcome to debugprobe!\n");
+    probe_info("Dual-core SMP enabled: USB on core 0, UART on core 1\n");
 
     if (THREADED) {
+        /* USB task runs on core 0 */
         xTaskCreate(usb_thread, "TUD", configMINIMAL_STACK_SIZE, NULL, TUD_TASK_PRIO, &tud_taskhandle);
+        vTaskCoreAffinitySet(tud_taskhandle, 1 << 0); /* Pin to core 0 */
 #if PICO_RP2040
+        /* Watchdog on core 0 with USB */
         xTaskCreate(dev_mon, "WDOG", configMINIMAL_STACK_SIZE, NULL, TUD_TASK_PRIO, &mon_taskhandle);
+        vTaskCoreAffinitySet(mon_taskhandle, 1 << 0); /* Pin to core 0 */
 #endif
         vTaskStartScheduler();
     }
@@ -257,10 +262,12 @@ void tud_mount_cb(void)
 {
   probe_info("Connected, Configured\n");
   if (!was_configured) {
-    /* UART needs to preempt USB as if we don't, characters get lost */
+    /* UART task runs on core 1 with DMA - no longer needs to preempt USB! */
     xTaskCreate(cdc_thread, "UART", configMINIMAL_STACK_SIZE, NULL, UART_TASK_PRIO, &uart_taskhandle);
-    /* Lowest priority thread is debug - need to shuffle buffers before we can toggle swd... */
+    vTaskCoreAffinitySet(uart_taskhandle, 1 << 1); /* Pin to core 1 */
+    /* DAP thread can run on either core */
     xTaskCreate(dap_thread, "DAP", configMINIMAL_STACK_SIZE, NULL, DAP_TASK_PRIO, &dap_taskhandle);
+    vTaskCoreAffinitySet(dap_taskhandle, (1 << 0) | (1 << 1)); /* Allow both cores */
     was_configured = 1;
   }
 }

@@ -74,9 +74,12 @@
  * This means the application must consume the data before the next IN token
  * is issued. At high datarates this leads to huge variation in instantaneous
  * throughput on USB, so a large runway is needed.
+ *
+ * With DMA buffering, we can afford larger buffers for better reliability
+ * at 921600 baud. RX buffer increased from 64 to 512 bytes.
  */
-#define CFG_TUD_CDC_RX_BUFSIZE 64
-#define CFG_TUD_CDC_TX_BUFSIZE 4096
+#define CFG_TUD_CDC_RX_BUFSIZE 512
+#define CFG_TUD_CDC_TX_BUFSIZE 8192
 
 #define CFG_TUD_VENDOR_RX_BUFSIZE 8192
 #define CFG_TUD_VENDOR_TX_BUFSIZE 8192
